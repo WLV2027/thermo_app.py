@@ -1,0 +1,57 @@
+import openai
+import streamlit as st
+import pandas as pd
+
+# 🔐 Require a password before continuing
+st.title("Thermodynamics AI Instructional Assistant")
+
+password = st.text_input("Enter access code", type="password")
+if password != "thermo2025":
+    st.warning("Please enter the correct access code to use this app.")
+    st.stop()
+
+# ✅ Secure API key from Streamlit secrets
+api_key = st.secrets["OPENAI_API_KEY"]
+client = openai.OpenAI(api_key=api_key)
+
+# Core function to generate responses
+def get_response(input_text, mode):
+    if mode == "Feedback":
+        prompt = f"""You are a Thermodynamics TA. Read the student's answer and provide feedback on any misconceptions or errors.
+Be specific and explain the relevant thermodynamic principle (e.g., energy conservation, entropy, efficiency).
+Student answer: {input_text}"""
+    elif mode == "Socratic":
+        prompt = f"""You are a Thermodynamics TA. Instead of correcting the student directly, ask Socratic-style questions that help the student reflect on their reasoning.
+Student answer: {input_text}"""
+    else:  # Variant mode
+        prompt = f"""You are a Thermodynamics TA. Take the following thermodynamics problem and create a new variant by changing system conditions, working fluid, boundary assumptions, or simplifying assumptions.
+Problem: {input_text}"""
+
+    response = client.chat.completions.create(
+        model="gpt-4",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.7,
+        max_tokens=500
+    )
+    return response.choices[0].message.content
+
+# Main interface
+mode = st.selectbox("Choose Instructional Mode", ["Feedback", "Socratic", "Variant"])
+user_input = st.text_area("Paste student answer or problem text here")
+
+if st.button("Get Response") and user_input:
+    output = get_response(user_input, mode)
+    st.subheader("AI Output")
+    st.write(output)
+
+    # Optional logging
+    if "log" not in st.session_state:
+        st.session_state["log"] = []
+    st.session_state["log"].append({"Mode": mode, "Input": user_input, "Response": output})
+
+    if st.button("Download Log as CSV"):
+        df = pd.DataFrame(st.session_state["log"])
+        df.to_csv("thermo_session_log.csv", index=False)
+        st.success("Log saved as thermo_session_log.csv")
+
+
